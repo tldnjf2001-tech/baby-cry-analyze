@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>아기 울음 분석기 🍼</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ─── CSS Variables ─── */
+    :root {
+      --bg: #FFF0F5; --point: #FFB6C1; --point-dark: #FF8FA3; --point-light: #FFD6E0;
+      --white: #FFFFFF; --text-dark: #5A3E4B; --text-mid: #8C6070; --text-light: #B89AA5;
+      --shadow: rgba(255, 182, 193, 0.35);
+      --radius-lg: 28px; --radius-md: 18px;
+      --font-main: 'Nunito', 'Jua', sans-serif;
+    }
+
+    /* ─── Reset & Base ─── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; background: var(--bg); font-family: var(--font-main); color: var(--text-dark); overflow-x: hidden; -webkit-tap-highlight-color: transparent; }
+    body { display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; }
+
+    /* ─── App Shell ─── */
+    #app { width: 100%; max-width: 430px; min-height: 100vh; background: var(--bg); display: flex; flex-direction: column; position: relative; overflow: hidden; }
+
+    /* ─── Header ─── */
+    .app-header { padding: 20px 24px 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .app-header .logo-emoji { font-size: 2rem; }
+    .app-header h1 { font-family: 'Jua', sans-serif; font-size: 1.5rem; color: var(--text-dark); letter-spacing: -0.3px; }
+    .app-header p { font-size: 0.82rem; color: var(--text-light); font-weight: 600; }
+
+    /* ─── Screens ─── */
+    .screen { display: none; flex: 1; flex-direction: column; align-items: center; padding: 16px 24px 32px; gap: 20px; animation: fadeIn 0.35s ease; }
+    .screen.active { display: flex; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* ─── Home Screen ─── */
+    #screen-home { justify-content: center; padding-top: 0; }
+    .home-illustration { width: 200px; height: 200px; margin-bottom: 8px; }
+    .home-card { background: var(--white); border-radius: var(--radius-lg); padding: 28px 24px; width: 100%; text-align: center; box-shadow: 0 6px 24px var(--shadow); }
+    .home-card h2 { font-family: 'Jua', sans-serif; font-size: 1.25rem; color: var(--text-dark); margin-bottom: 8px; }
+    .home-card p { font-size: 0.85rem; color: var(--text-mid); line-height: 1.6; margin-bottom: 24px; }
+
+    /* ─── Record Button ─── */
+    .record-btn-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+    .record-btn { width: 96px; height: 96px; border-radius: 50%; border: none; background: linear-gradient(135deg, var(--point), var(--point-dark)); box-shadow: 0 6px 20px var(--shadow); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: transform 0.15s; outline: none; }
+    .record-btn:active { transform: scale(0.94); }
+    .record-btn.recording { animation: pulse-ring 1.4s ease-in-out infinite; background: linear-gradient(135deg, #FF8FA3, #FF6B8A); }
+    .record-btn svg { width: 38px; height: 38px; }
+    @keyframes pulse-ring { 0% { box-shadow: 0 6px 20px var(--shadow), 0 0 0 0 rgba(255,107,138,0.5); } 60% { box-shadow: 0 6px 20px var(--shadow), 0 0 0 18px rgba(255,107,138,0); } 100% { box-shadow: 0 6px 20px var(--shadow), 0 0 0 0 rgba(255,107,138,0); } }
+    .record-label { font-family: 'Jua', sans-serif; font-size: 0.95rem; color: var(--text-mid); }
+
+    /* ─── Timer & Waveform ─── */
+    .timer-display { display: none; align-items: center; justify-content: center; gap: 10px; background: var(--point-light); border-radius: 40px; padding: 10px 22px; margin-top: 4px; }
+    .timer-display.visible { display: flex; }
+    .timer-bar-wrap { width: 120px; height: 8px; background: rgba(255,182,193,0.4); border-radius: 99px; overflow: hidden; }
+    .timer-bar { height: 100%; background: linear-gradient(90deg, var(--point), var(--point-dark)); border-radius: 99px; width: 0%; transition: width linear; }
+    .timer-text { font-family: 'Jua', sans-serif; font-size: 1.1rem; color: var(--point-dark); min-width: 24px; text-align: center; }
+    .waveform-wrap { display: none; height: 48px; align-items: center; gap: 3px; margin-top: 2px; }
+    .waveform-wrap.visible { display: flex; }
+    .wave-bar { width: 5px; background: var(--point); border-radius: 99px; height: 8px; animation: wave-anim 0.8s ease-in-out infinite; }
+    .wave-bar:nth-child(1) { animation-delay: 0s; } .wave-bar:nth-child(2) { animation-delay: 0.1s; } .wave-bar:nth-child(3) { animation-delay: 0.2s; } .wave-bar:nth-child(4) { animation-delay: 0.3s; } .wave-bar:nth-child(5) { animation-delay: 0.4s; }
+    @keyframes wave-anim { 0%, 100% { height: 8px; } 50% { height: 36px; } }
+
+    /* ─── Overlay & Popup ─── */
+    .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.48); z-index: 100; justify-content: center; align-items: center; padding: 24px; animation: fadeIn 0.25s ease; }
+    .overlay.visible { display: flex; }
+    .popup-card { background: var(--white); border-radius: var(--radius-lg); padding: 28px 24px 24px; width: 100%; max-width: 360px; box-shadow: 0 16px 48px rgba(0,0,0,0.22); text-align: center; }
+    .popup-emoji { font-size: 2.4rem; margin-bottom: 10px; }
+    .popup-title { font-family: 'Jua', sans-serif; font-size: 1.05rem; margin-bottom: 6px; }
+    .popup-question { font-size: 0.88rem; color: var(--text-mid); line-height: 1.65; margin-bottom: 22px; white-space: pre-line; }
+    .popup-result-badge { display: inline-block; background: var(--point-light); color: var(--point-dark); font-family: 'Jua', sans-serif; font-size: 0.8rem; padding: 4px 14px; border-radius: 99px; margin-bottom: 14px; }
+    .popup-btns { display: flex; flex-direction: column; gap: 10px; }
+    .btn-yes { background: linear-gradient(135deg, var(--point), var(--point-dark)); color: var(--white); border: none; border-radius: var(--radius-md); padding: 14px; font-family: 'Jua', sans-serif; font-size: 1rem; cursor: pointer; box-shadow: 0 4px 14px var(--shadow); transition: transform 0.12s; }
+    .btn-yes:active { transform: scale(0.97); }
+    .btn-no { background: transparent; color: var(--text-mid); border: 2px solid var(--point-light); border-radius: var(--radius-md); padding: 12px; font-family: 'Jua', sans-serif; font-size: 0.9rem; cursor: pointer; transition: background 0.12s; }
+    .btn-no:active { background: var(--point-light); }
+
+    /* ─── Result Screen ─── */
+    #screen-result { padding-top: 8px; }
+    .result-top-badge { background: var(--point-light); color: var(--point-dark); font-family: 'Jua', sans-serif; font-size: 0.78rem; padding: 5px 16px; border-radius: 99px; }
+    .result-title { font-family: 'Jua', sans-serif; font-size: 1.55rem; text-align: center; line-height: 1.4; white-space: pre-line; }
+    .result-illust-wrap { width: 100%; max-width: 320px; display: flex; justify-content: center; align-items: center; }
+    .result-card { background: var(--white); border-radius: var(--radius-lg); padding: 20px 22px; width: 100%; box-shadow: 0 6px 24px var(--shadow); }
+    .result-card-title { font-family: 'Jua', sans-serif; font-size: 1rem; margin-bottom: 8px; }
+    .result-card-body { font-size: 0.85rem; color: var(--text-mid); line-height: 1.7; white-space: pre-line; }
+    .result-tip { font-size: 0.8rem; color: var(--text-mid); text-align: center; line-height: 1.6; padding: 10px 16px; background: var(--point-light); border-radius: var(--radius-md); width: 100%; margin-top: 10px;}
+    .btn-restart { width: 100%; background: linear-gradient(135deg, var(--point), var(--point-dark)); color: var(--white); border: none; border-radius: var(--radius-md); padding: 16px; font-family: 'Jua', sans-serif; font-size: 1.05rem; cursor: pointer; margin-top: 14px; }
+    .btn-restart:active { transform: scale(0.97); }
+
+    /* ─── Toast & Spinner ─── */
+    .toast { position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%) translateY(80px); background: rgba(90,62,75,0.92); color: #fff; font-family: 'Jua', sans-serif; font-size: 0.85rem; padding: 12px 22px; border-radius: 20px; z-index: 200; text-align: center; transition: transform 0.35s, opacity 0.35s; opacity: 0; pointer-events: none; }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    .spinner-wrap { display: none; flex-direction: column; align-items: center; gap: 12px; padding: 20px; }
+    .spinner-wrap.visible { display: flex; }
+    .spinner { width: 40px; height: 40px; border: 4px solid var(--point-light); border-top-color: var(--point-dark); border-radius: 50%; animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner-text { font-family: 'Jua', sans-serif; font-size: 0.9rem; color: var(--text-mid); }
+
+    /* ─── SVGs & Animations ─── */
+    .illust-svg { width: 220px; height: 220px; overflow: visible; }
+    @keyframes bounce-baby { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+    .home-baby { animation: bounce-baby 2s ease-in-out infinite; }
+    @keyframes breathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.04); } }
+    .baby-body-breathe { animation: breathe 2.4s ease-in-out infinite; transform-origin: center 60%; }
+    @keyframes zzz-float { 0% { opacity: 0; transform: translate(0, 0) scale(0.7); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(12px, -28px) scale(1.1); } }
+    .zzz1 { animation: zzz-float 2.2s ease-in-out infinite; } .zzz2 { animation: zzz-float 2.2s ease-in-out 0.7s infinite; } .zzz3 { animation: zzz-float 2.2s ease-in-out 1.4s infinite; }
+    @keyframes hand-rotate { 0% { transform: rotate(0deg); } 25% { transform: rotate(90deg); } 50% { transform: rotate(180deg); } 75% { transform: rotate(270deg); } 100% { transform: rotate(360deg); } }
+    .massage-hand { animation: hand-rotate 2.4s linear infinite; transform-origin: 110px 118px; }
+    @keyframes pat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+    .pat-hand { animation: pat 0.7s ease-in-out infinite; transform-origin: center; }
+    @keyframes sparkle { 0%, 100% { opacity: 0; transform: scale(0.5); } 50% { opacity: 1; transform: scale(1.2); } }
+    .sparkle1 { animation: sparkle 1.4s ease-in-out infinite; } .sparkle2 { animation: sparkle 1.4s ease-in-out 0.5s infinite; } .sparkle3 { animation: sparkle 1.4s ease-in-out 1.0s infinite; }
+    @keyframes temp-pulse { 0%, 100% { fill: #FFB6C1; } 50% { fill: #FF8FA3; } }
+    .temp-indicator { animation: temp-pulse 1.8s ease-in-out infinite; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <header class="app-header">
+    <span class="logo-emoji">🍼</span>
+    <h1>아기 울음 분석기</h1>
+    <p>AI가 아기의 울음소리를 분석해 드려요</p>
+  </header>
+
+  <section id="screen-home" class="screen active">
+    <div class="home-illustration">
+      <svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <ellipse cx="100" cy="170" rx="70" ry="18" fill="#FFE4EC" opacity="0.6"/>
+        <g class="home-baby">
+          <!-- 아기 몸통 -->
+          <ellipse cx="100" cy="138" rx="38" ry="42" fill="#FFD6E0"/>
+          <ellipse cx="100" cy="100" rx="22" ry="10" fill="#FFF0F5"/>
+          <!-- 아기 얼굴 (우는 모습으로 변경) -->
+          <circle cx="100" cy="78" r="36" fill="#FFCDD9"/>
+          <!-- 모자 라인 -->
+          <path d="M70 58 Q80 42 100 44 Q120 42 130 58" stroke="#E8A0B0" stroke-width="5" stroke-linecap="round" fill="none"/>
+          
+          <!-- 으앙 우는 눈 (><) -->
+          <path d="M 83 73 L 89 77 L 83 81" stroke="#5A3E4B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          <path d="M 117 73 L 111 77 L 117 81" stroke="#5A3E4B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          
+          <!-- 눈물 방울 -->
+          <ellipse cx="88" cy="85" rx="3" ry="5" fill="#87CEEB"/>
+          <ellipse cx="112" cy="85" rx="3" ry="5" fill="#87CEEB"/>
+          
+          <!-- 크게 벌리고 우는 입 -->
+          <ellipse cx="100" cy="92" rx="7" ry="9" fill="#5A3E4B"/>
+          <!-- 혀 디테일 -->
+          <ellipse cx="100" cy="96" rx="4" ry="3" fill="#FF8FA3"/>
+        </g>
+      </svg>
+    </div>
+
+    <div class="home-card">
+      <h2>아기가 왜 울고 있을까요?</h2>
+      <p>아기의 울음소리를 5초간 듣고<br/>결과를 분석해 드려요!</p>
+      <div class="record-btn-wrap">
+        <button class="record-btn" id="recordBtn" onclick="startRecording()">
+          <svg viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="13" y="4" width="12" height="18" rx="6" fill="white"/>
+            <path d="M8 18C8 24.627 13.373 30 20 30" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M32 18C32 24.627 26.627 30 20 30" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="20" y1="30" x2="20" y2="35" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <span class="record-label" id="recordLabel">눌러서 녹음 시작</span>
+      </div>
+      <div class="timer-display" id="timerDisplay">
+        <div class="timer-bar-wrap"><div class="timer-bar" id="timerBar"></div></div>
+        <span class="timer-text" id="timerText">5</span>
+      </div>
+      <div class="waveform-wrap" id="waveform">
+        <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+        <div class="wave-bar"></div><div class="wave-bar"></div>
+      </div>
+    </div>
+    <div class="spinner-wrap" id="spinnerWrap">
+      <div class="spinner"></div><span class="spinner-text">결과 분석 중...</span>
+    </div>
+  </section>
+
+  <section id="screen-result" class="screen">
+    <div class="result-top-badge" id="resultBadge">HUNGER</div>
+    <h2 class="result-title" id="resultTitle">아기가 배가 고파요!</h2>
+    <div class="result-illust-wrap" id="resultIllust"></div>
+    <div class="result-card">
+      <div class="result-card-title" id="resultCardTitle">💡 이렇게 해주세요</div>
+      <div class="result-card-body" id="resultCardBody"></div>
+    </div>
+    <p class="result-tip" id="resultTip"></p>
+    <button class="btn-restart" onclick="resetApp()">🔄 다시 분석하기</button>
+  </section>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="popup-card">
+    <div class="popup-emoji" id="popupEmoji">🤔</div>
+    <div class="popup-result-badge" id="popupBadge">HUNGER</div>
+    <div class="popup-title" id="popupTitle">이런 행동을 보이나요?</div>
+    <div class="popup-question" id="popupQuestion"></div>
+    <div class="popup-btns">
+      <button class="btn-yes" onclick="confirmResult()">맞아요 ✓</button>
+      <button class="btn-no" onclick="resetApp()">아니에요 (다시 해보기)</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const RECORD_DURATION = 5;
+let isRecording = false;
+let timerInterval = null;
+let currentResult = null;
+
+const RESULT_DATA = {
+  HUNGER: { 
+    emoji: '🍼', 
+    popupTitle: '이런 행동을 보이나요?', 
+    popupQuestion: '아기가 입술이나 주먹을 빨고 있나요?\n혓바닥이 위로 올라가나요?\n머리를 좌우로 돌리고 있나요?', 
+    resultTitle: '아기가 맘마를 찾고 있어요!', 
+    cardTitle: '💡 울음이 커지기 전에 수유해주세요', 
+    cardBody: '아기가 입을 벌리며 고개를 젓는 건 자연스러운 배고픔 신호예요. 마지막 수유 후 2~3시간이 지났다면 모유나 분유(37°C)를 준비해 주세요.', 
+    tip: '💡 모유나 분유를 신속하게 준비해주세요!', 
+    illustId: 'illust-hunger' 
+  },
+  GAS: { 
+    emoji: '💨', 
+    popupTitle: '이런 행동을 보이나요?', 
+    popupQuestion: '아기가 팔다리를 발버둥치듯\n많이 움직이며 우나요?', 
+    resultTitle: '배에 가스가 차서 아파요!', 
+    cardTitle: '💡 배 마사지 (I-love-you)', 
+    cardBody: '소화 기관이 덜 발달해 배에 가스가 차면 크게 불편해해요. 아기를 눕히고 따뜻한 손으로 배꼽 주위를 시계 방향으로 I, L, U 글자를 그리듯 부드럽게 쓸어내려 주세요.', 
+    tip: '💡 배앓이에는 I-L-U 마사지가 가스 배출에 아주 효과적입니다.', 
+    illustId: 'illust-gas' 
+  },
+  BURP: { 
+    emoji: '👶', 
+    popupTitle: '이런 상황인가요?', 
+    popupQuestion: '수유를 마친 직후인가요?\n안아주면 멈추는데 눕히면 다시 우나요?', 
+    resultTitle: '트림을 못 해서 답답해요!', 
+    cardTitle: '💡 등을 위로 쓸어올리듯 토닥이기', 
+    cardBody: '뱃속에 남아있는 공기가 위를 압박해 불편한 상태예요. 아기 턱이 어깨에 닿도록 안아 올린 뒤, 등을 아래에서 위로 부드럽게 쓸어올리듯 토닥여주세요.', 
+    tip: '💡 5분이 지나도 트림을 안 한다면, 비스듬히 안고 있다가 천천히 눕혀주세요.', 
+    illustId: 'illust-burp' 
+  },
+  DISCOMFORT: { 
+    emoji: '💧', 
+    popupTitle: '이런 상황인가요?', 
+    popupQuestion: '기저귀가 젖었나요?', 
+    resultTitle: '무언가 찝찝하고 불편해요!', 
+    cardTitle: '💡 온도와 기저귀를 체크해주세요', 
+    cardBody: '신생아는 축축함이나 온도에 민감해요. 기저귀를 교체해 주시고, 실내 온도가 적당한지(22~24도 권장) 확인해 주세요. 옷의 까끌한 태그가 닿진 않았는지도 살펴봐 주세요.', 
+    tip: '💡 아기 배와 등을 만졌을 때 서늘하면 옷을 덧입히고, 끈적하면 한 겹 벗겨주세요.', 
+    illustId: 'illust-discomfort' 
+  },
+  SLEEPY: { 
+    emoji: '😴', 
+    popupTitle: '이런 행동을 보이나요?', 
+    popupQuestion: '하품을 하면서 눈이나 얼굴을 비비거나 귀를 잡아당기나요?\n등을 젖히면서 아치형으로 만드나요?', 
+    resultTitle: '졸린데 스스로 잠들기 힘들어요!', 
+    cardTitle: '💡 잠을 잘 잘 수 있는 환경을 조성해주세요!\n(조용하고 빛이 덜 드는 곳)', 
+    cardBody: '엄마의 심장소리가 들리는 자세로 안아 엉덩이를 팡팡 두드려주세요.', 
+    tip: '💡 아기가 너무 피곤해지기 전, 하품을 한두 번 할 때 눕혀야 덜 울고 잠듭니다.', 
+    illustId: 'illust-sleepy' 
+  }
+};
+
+const ILLUSTRATIONS = {
+  'illust-hunger': `
+  <svg class="illust-svg" viewBox="0 0 220 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect x="82" y="70" width="56" height="110" rx="24" fill="#FFE4EC"/>
+    <rect x="82" y="70" width="56" height="110" rx="24" stroke="#FFB6C1" stroke-width="3"/>
+    <rect x="85" y="118" width="50" height="59" rx="0" fill="#FFF0F5" opacity="0.9"/>
+    <rect x="85" y="118" width="50" height="59" rx="20" fill="#FFF0F5" opacity="0.9"/>
+    <circle cx="100" cy="135" r="4" fill="white" opacity="0.7"/>
+    <circle cx="115" cy="128" r="3" fill="white" opacity="0.6"/>
+    <circle cx="108" cy="148" r="5" fill="white" opacity="0.5"/>
+    <rect x="93" y="52" width="34" height="22" rx="8" fill="#FFD6E0"/>
+    <rect x="93" y="52" width="34" height="22" rx="8" stroke="#FFB6C1" stroke-width="2.5"/>
+    <ellipse cx="110" cy="44" rx="10" ry="14" fill="#FFCDD9"/>
+    <ellipse cx="110" cy="36" rx="5" ry="7" fill="#FFB6C1"/>
+    <line x1="130" y1="100" x2="138" y2="100" stroke="#FFB6C1" stroke-width="2" stroke-linecap="round"/>
+    <line x1="130" y1="115" x2="136" y2="115" stroke="#FFB6C1" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="130" y1="130" x2="138" y2="130" stroke="#FFB6C1" stroke-width="2" stroke-linecap="round"/>
+    <line x1="130" y1="145" x2="136" y2="145" stroke="#FFB6C1" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="130" y1="160" x2="138" y2="160" stroke="#FFB6C1" stroke-width="2" stroke-linecap="round"/>
+    <text x="30" y="90" font-size="18" opacity="0.5">⭐</text>
+    <text x="168" y="100" font-size="16" opacity="0.4">✨</text>
+    <text x="50" y="170" font-size="14" opacity="0.4">💕</text>
+  </svg>`,
+
+  'illust-gas': `
+  <svg class="illust-svg" viewBox="0 0 220 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <!-- 배경 매트 -->
+    <ellipse cx="110" cy="118" rx="80" ry="80" fill="#FFF0F5" opacity="0.7"/>
+    <!-- 통통한 아기 배 (몸통) -->
+    <rect x="50" y="40" width="120" height="150" rx="60" fill="#FFE4EC"/>
+    <!-- 목/가슴선 -->
+    <path d="M 80 40 Q 110 60 140 40" stroke="#FFD6E0" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <!-- 기저귀 라인 -->
+    <path d="M 50 140 Q 110 170 170 140 L 160 190 Q 110 210 60 190 Z" fill="#FFD6E0"/>
+    <path d="M 50 140 Q 110 170 170 140" stroke="#FFB6C1" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <!-- 배꼽 -->
+    <circle cx="110" cy="118" r="4" fill="#FFB6C1"/>
+    <!-- 꾸밈 효과 -->
+    <text x="30" y="50" font-size="16" opacity="0.5">💨</text>
+    <text x="170" y="55" font-size="14" opacity="0.4">✨</text>
+    <!-- 시계 방향 안내 점선 화살표 -->
+    <path d="M 110 75 A 43 43 0 1 1 67 118" stroke="#FF8FA3" stroke-width="3" stroke-linecap="round" stroke-dasharray="6 6" fill="none"/>
+    <path d="M 62 125 L 67 118 L 72 125" stroke="#FF8FA3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <!-- 시계 방향으로 도는 마사지 손 -->
+    <g class="massage-hand">
+      <!-- 손바닥 -->
+      <ellipse cx="110" cy="75" rx="18" ry="14" fill="#FFCDD9" opacity="0.95"/>
+      <!-- 손가락 4개 -->
+      <rect x="94" y="60" width="8" height="15" rx="4" fill="#FFCDD9" opacity="0.95"/>
+      <rect x="104" y="57" width="8" height="18" rx="4" fill="#FFCDD9" opacity="0.95"/>
+      <rect x="114" y="57" width="8" height="18" rx="4" fill="#FFCDD9" opacity="0.95"/>
+      <rect x="124" y="60" width="8" height="15" rx="4" fill="#FFCDD9" opacity="0.95"/>
+    </g>
+  </svg>`,
+
+  'illust-burp': `
+  <svg class="illust-svg" viewBox="0 0 220 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="95" cy="165" rx="52" ry="48" fill="#FFD6E0"/>
+    <ellipse cx="52" cy="140" rx="14" ry="38" fill="#FFD6E0" transform="rotate(10 52 140)"/>
+    <ellipse cx="138" cy="130" rx="14" ry="38" fill="#FFD6E0" transform="rotate(-10 138 130)"/>
+    <circle cx="48" cy="175" r="12" fill="#FFCDD9"/>
+    <g class="pat-hand">
+      <circle cx="140" cy="95" r="12" fill="#FFCDD9"/>
+      <rect x="128" y="83" width="10" height="16" rx="5" fill="#FFCDD9"/>
+      <rect x="138" y="80" width="10" height="18" rx="5" fill="#FFCDD9"/>
+      <rect x="148" y="83" width="10" height="16" rx="5" fill="#FFCDD9"/>
+    </g>
+    <circle cx="95" cy="90" r="34" fill="#FFCDD9"/>
+    <path d="M62 76 Q70 56 95 58 Q120 56 128 76" fill="#E8A0B0"/>
+    <path d="M83 88 Q86 85 89 88" stroke="#5A3E4B" stroke-width="2" stroke-linecap="round" fill="none"/>
+    <path d="M101 88 Q104 85 107 88" stroke="#5A3E4B" stroke-width="2" stroke-linecap="round" fill="none"/>
+    <path d="M86 98 Q95 106 104 98" stroke="#E8A0B0" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+    <ellipse cx="76" cy="96" rx="8" ry="5" fill="#FFB6C1" opacity="0.5"/>
+    <ellipse cx="114" cy="96" rx="8" ry="5" fill="#FFB6C1" opacity="0.5"/>
+    <ellipse cx="120" cy="118" rx="22" ry="28" fill="#FFE4EC" transform="rotate(-15 120 118)"/>
+    <circle cx="128" cy="88" r="20" fill="#FFCDD9"/>
+    <path d="M114 76 Q120 68 128 70 Q136 68 142 76" stroke="#E8A0B0" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <path d="M121 86 Q124 83 127 86" stroke="#5A3E4B" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+    <path d="M129 86 Q132 83 135 86" stroke="#5A3E4B" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+    <ellipse cx="118" cy="91" rx="6" ry="4" fill="#FFB6C1" opacity="0.5"/>
+    <ellipse cx="138" cy="91" rx="6" ry="4" fill="#FFB6C1" opacity="0.5"/>
+    <ellipse cx="128" cy="96" rx="4" ry="3" fill="#E8A0B0" opacity="0.7"/>
+    <circle cx="152" cy="68" r="10" fill="white" opacity="0.8" stroke="#FFB6C1" stroke-width="1.5"/>
+    <text x="146" y="73" font-size="11" fill="#FFB6C1">💨</text>
+    <text x="18" y="55" font-size="14" opacity="0.5">⭐</text>
+    <text x="175" y="185" font-size="12" opacity="0.4">✨</text>
+  </svg>`,
+
+  'illust-discomfort': `
+  <svg class="illust-svg" viewBox="0 0 220 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <!-- 💖 귀여운 기저귀 본체 -->
+    <path d="M 35 75 Q 90 85 145 75 C 150 110 130 160 95 165 C 90 166 90 166 85 165 C 50 160 30 110 35 75 Z" fill="#FFF0F5" stroke="#FFB6C1" stroke-width="3" stroke-linejoin="round"/>
+    
+    <!-- 허리 밴드 주름 라인 -->
+    <path d="M 38 88 Q 90 98 142 88" fill="none" stroke="#FFD6E0" stroke-width="2"/>
+    
+    <!-- 💦 소변 알림선 디테일 (노란색 & 파란색 선) -->
+    <path d="M 85 105 L 85 155" stroke="#FFD700" stroke-width="3" stroke-linecap="round"/>
+    <path d="M 95 105 L 95 155" stroke="#87CEEB" stroke-width="3" stroke-linecap="round"/>
+    
+    <!-- 양쪽 벨크로(찍찍이) 테이프 -->
+    <path d="M 22 80 L 38 84 L 38 96 L 22 92 Z" fill="#FFCDD9" stroke="#FFB6C1" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M 158 80 L 142 84 L 142 96 L 158 92 Z" fill="#FFCDD9" stroke="#FFB6C1" stroke-width="2" stroke-linejoin="round"/>
+    
+    <!-- 허벅지 밴드 곡선 -->
+    <path d="M 45 130 Q 55 140 68 152" stroke="#FFD6E0" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <path d="M 135 130 Q 125 140 112 152" stroke="#FFD6E0" stroke-width="2" fill="none" stroke-linecap="round"/>
+
+    <!-- 찝찝함을 나타내는 애니메이션 물방울 -->
+    <g class="sparkle1">
+      <path d="M 50 60 Q 50 50 55 45 Q 60 50 60 60 Q 60 65 55 65 Q 50 65 50 60 Z" fill="#87CEEB" opacity="0.7"/>
+    </g>
+    <g class="sparkle2">
+      <path d="M 125 50 Q 125 40 130 35 Q 135 40 135 50 Q 135 55 130 55 Q 125 55 125 50 Z" fill="#87CEEB" opacity="0.7"/>
+    </g>
+
+    <!-- 🌡️ 온도계 (기존 코드 그대로 유지) -->
+    <rect x="170" y="30" width="30" height="70" rx="15" fill="white" stroke="#FFB6C1" stroke-width="2"/>
+    <rect x="178" y="38" width="14" height="50" rx="7" fill="#FFE4EC"/>
+    <rect x="181" y="62" width="8" height="26" rx="4" class="temp-indicator"/>
+    <circle cx="185" cy="92" r="7" fill="#FF8FA3"/>
+    <line x1="192" y1="45" x2="197" y2="45" stroke="#FFB6C1" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="192" y1="52" x2="195" y2="52" stroke="#FFB6C1" stroke-width="1" stroke-linecap="round"/>
+    <line x1="192" y1="59" x2="197" y2="59" stroke="#FFB6C1" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="192" y1="66" x2="195" y2="66" stroke="#FFB6C1" stroke-width="1" stroke-linecap="round"/>
+    <line x1="192" y1="73" x2="197" y2="73" stroke="#FFB6C1" stroke-width="1.5" stroke-linecap="round"/>
+    <text x="152" y="28" font-size="9" fill="#FF8FA3" font-family="Nunito, sans-serif" font-weight="700">20~24°C</text>
+    
+    <!-- 배경 꾸밈 요소 -->
+    <text x="20" y="50" font-size="14" opacity="0.5">🌸</text>
+    <text x="18" y="185" font-size="12" opacity="0.4">✨</text>
+  </svg>`,
+
+  'illust-sleepy': `
+  <svg class="illust-svg" viewBox="0 0 220 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect x="18" y="150" width="184" height="42" rx="16" fill="#FFD6E0"/>
+    <rect x="18" y="150" width="184" height="42" rx="16" stroke="#FFB6C1" stroke-width="2.5" fill="none"/>
+    <ellipse cx="68" cy="148" rx="42" ry="18" fill="#FFF0F5"/>
+    <ellipse cx="68" cy="148" rx="42" ry="18" stroke="#FFB6C1" stroke-width="2" fill="none"/>
+    <rect x="30" y="148" width="160" height="30" rx="12" fill="#FFE4EC"/>
+    <path d="M30 158 Q110 152 190 158" stroke="#FFB6C1" stroke-width="1.5" fill="none" opacity="0.6"/>
+    <circle cx="80" cy="162" r="3" fill="#FFB6C1" opacity="0.4"/>
+    <circle cx="110" cy="158" r="3" fill="#FFB6C1" opacity="0.4"/>
+    <circle cx="140" cy="163" r="3" fill="#FFB6C1" opacity="0.4"/>
+    <circle cx="165" cy="158" r="3" fill="#FFB6C1" opacity="0.4"/>
+    <rect x="18" y="110" width="30" height="80" rx="12" fill="#FFCDD9"/>
+    <rect x="172" y="110" width="30" height="80" rx="12" fill="#FFCDD9"/>
+    <g class="baby-body-breathe">
+      <ellipse cx="130" cy="158" rx="50" ry="20" fill="#FFE4EC" opacity="0.5"/>
+    </g>
+    <g class="baby-body-breathe">
+      <circle cx="68" cy="136" r="28" fill="#FFCDD9"/>
+      <path d="M46 120 Q54 108 68 110 Q82 108 90 120" stroke="#E8A0B0" stroke-width="4" stroke-linecap="round" fill="none"/>
+      <path d="M57" y1="133" Q61 129 65 133" stroke="#5A3E4B" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+      <path d="M71 133 Q75 129 79 133" stroke="#5A3E4B" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+      <line x1="57" y1="133" x2="55" y2="130" stroke="#5A3E4B" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="79" y1="133" x2="81" y2="130" stroke="#5A3E4B" stroke-width="1.5" stroke-linecap="round"/>
+      <ellipse cx="54" cy="140" rx="8" ry="5" fill="#FFB6C1" opacity="0.55"/>
+      <ellipse cx="82" cy="140" rx="8" ry="5" fill="#FFB6C1" opacity="0.55"/>
+      <path d="M61 146 Q68 152 75 146" stroke="#E8A0B0" stroke-width="2" stroke-linecap="round" fill="none"/>
+      <ellipse cx="68" cy="139" rx="3" ry="2" fill="#E8A0B0" opacity="0.6"/>
+      <ellipse cx="40" cy="136" r="7" fill="#FFCDD9"/>
+    </g>
+    <text class="zzz1" x="100" y="118" font-size="16" fill="#FFB6C1" font-family="Nunito, sans-serif" font-weight="800">z</text>
+    <text class="zzz2" x="116" y="104" font-size="20" fill="#FF8FA3" font-family="Nunito, sans-serif" font-weight="800">z</text>
+    <text class="zzz3" x="136" y="88" font-size="24" fill="#FFD6E0" font-family="Nunito, sans-serif" font-weight="800">Z</text>
+    <text x="168" y="50" font-size="16" opacity="0.5">🌙</text>
+    <text x="22" y="60" font-size="13" opacity="0.4">⭐</text>
+    <text x="185" y="130" font-size="12" opacity="0.4">✨</text>
+  </svg>`
+};
+
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg; toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 3000);
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function showOverlay(visible) {
+  const overlay = document.getElementById('overlay');
+  if (visible) overlay.classList.add('visible');
+  else overlay.classList.remove('visible');
+}
+
+async function startRecording() {
+  if (isRecording) return;
+  
+  try {
+    await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (e) {
+    showToast('마이크 권한을 허용해야 테스트가 가능해요!');
+    return;
+  }
+
+  isRecording = true;
+  document.getElementById('recordBtn').classList.add('recording');
+  document.getElementById('recordLabel').textContent = '소리 듣는 중...';
+  document.getElementById('timerDisplay').classList.add('visible');
+  document.getElementById('waveform').classList.add('visible');
+
+  let remaining = RECORD_DURATION;
+  const timerText = document.getElementById('timerText');
+  const timerBar = document.getElementById('timerBar');
+  
+  timerText.textContent = remaining;
+  timerBar.style.transition = `width ${RECORD_DURATION}s linear`;
+  setTimeout(() => { timerBar.style.width = '100%'; }, 50);
+
+  timerInterval = setInterval(() => {
+    remaining--;
+    timerText.textContent = remaining;
+    if (remaining <= 0) {
+      clearInterval(timerInterval);
+      finishRecording();
+    }
+  }, 1000);
+}
+
+function finishRecording() {
+  isRecording = false;
+  document.getElementById('recordBtn').classList.remove('recording');
+  document.getElementById('recordLabel').textContent = '결과 도출 중...';
+  document.getElementById('timerDisplay').classList.remove('visible');
+  document.getElementById('waveform').classList.remove('visible');
+  document.getElementById('spinnerWrap').classList.add('visible');
+
+  setTimeout(() => {
+    document.getElementById('spinnerWrap').classList.remove('visible');
+    document.getElementById('recordLabel').textContent = '눌러서 녹음 시작';
+    
+    const keys = Object.keys(RESULT_DATA);
+    currentResult = keys[Math.floor(Math.random() * keys.length)];
+    
+    showPopup(currentResult);
+  }, 1000);
+}
+
+function showPopup(label) {
+  const data = RESULT_DATA[label];
+  document.getElementById('popupEmoji').textContent = data.emoji;
+  document.getElementById('popupBadge').textContent = label;
+  document.getElementById('popupTitle').textContent = data.popupTitle;
+  document.getElementById('popupQuestion').textContent = data.popupQuestion;
+  showOverlay(true);
+}
+
+function confirmResult() {
+  showOverlay(false);
+  const data = RESULT_DATA[currentResult];
+  document.getElementById('resultBadge').textContent = currentResult;
+  document.getElementById('resultTitle').textContent = data.resultTitle;
+  document.getElementById('resultCardTitle').textContent = data.cardTitle;
+  document.getElementById('resultCardBody').textContent = data.cardBody;
+  document.getElementById('resultTip').textContent = data.tip;
+  
+  document.getElementById('resultIllust').innerHTML = ILLUSTRATIONS[data.illustId];
+  
+  showScreen('screen-result');
+}
+
+function resetApp() {
+  showOverlay(false);
+  isRecording = false;
+  clearInterval(timerInterval);
+  document.getElementById('recordBtn').classList.remove('recording');
+  document.getElementById('recordLabel').textContent = '눌러서 녹음 시작';
+  document.getElementById('timerDisplay').classList.remove('visible');
+  document.getElementById('waveform').classList.remove('visible');
+  document.getElementById('spinnerWrap').classList.remove('visible');
+  const tBar = document.getElementById('timerBar');
+  tBar.style.transition = 'none';
+  tBar.style.width = '0%';
+  document.getElementById('timerText').textContent = RECORD_DURATION;
+  showScreen('screen-home');
+}
+</script>
+</body>
+</html>
