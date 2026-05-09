@@ -251,7 +251,8 @@ const RESULT_DATA = {
   DISCOMFORT: { 
     emoji: '💧', 
     popupTitle: '이런 상황인가요?', 
-    popupQuestion: '기저귀가 젖었나요?', 
+    // 질문 내용 수정 완료
+    popupQuestion: '기저귀가 젖었나요?\n아기의 얼굴에 홍조가 올라왔거나 입술이 떨리나요?', 
     resultTitle: '무언가 찝찝하고 불편해요!', 
     cardTitle: '💡 온도와 기저귀를 체크해주세요', 
     cardBody: '신생아는 축축함이나 온도에 민감해요. 기저귀를 교체해 주시고, 실내 온도가 적당한지(22~24도 권장) 확인해 주세요. 옷의 까끌한 태그가 닿진 않았는지도 살펴봐 주세요.', 
@@ -386,7 +387,7 @@ const ILLUSTRATIONS = {
       <path d="M 125 50 Q 125 40 130 35 Q 135 40 135 50 Q 135 55 130 55 Q 125 55 125 50 Z" fill="#87CEEB" opacity="0.7"/>
     </g>
 
-    <!-- 🌡️ 온도계 (기존 코드 그대로 유지) -->
+    <!-- 🌡️ 온도계 (수치 22~24도로 수정 완료) -->
     <rect x="170" y="30" width="30" height="70" rx="15" fill="white" stroke="#FFB6C1" stroke-width="2"/>
     <rect x="178" y="38" width="14" height="50" rx="7" fill="#FFE4EC"/>
     <rect x="181" y="62" width="8" height="26" rx="4" class="temp-indicator"/>
@@ -396,7 +397,7 @@ const ILLUSTRATIONS = {
     <line x1="192" y1="59" x2="197" y2="59" stroke="#FFB6C1" stroke-width="1.5" stroke-linecap="round"/>
     <line x1="192" y1="66" x2="195" y2="66" stroke="#FFB6C1" stroke-width="1" stroke-linecap="round"/>
     <line x1="192" y1="73" x2="197" y2="73" stroke="#FFB6C1" stroke-width="1.5" stroke-linecap="round"/>
-    <text x="152" y="28" font-size="9" fill="#FF8FA3" font-family="Nunito, sans-serif" font-weight="700">20~24°C</text>
+    <text x="152" y="28" font-size="9" fill="#FF8FA3" font-family="Nunito, sans-serif" font-weight="700">22~24°C</text>
     
     <!-- 배경 꾸밈 요소 -->
     <text x="20" y="50" font-size="14" opacity="0.5">🌸</text>
